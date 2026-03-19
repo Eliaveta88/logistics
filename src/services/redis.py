@@ -44,6 +44,7 @@ async def close_redis() -> None:
 # Geospatial  (GEOADD / GEOSEARCH for driver tracking)
 # ---------------------------------------------------------------------------
 
+
 async def update_driver_location(
     driver_id: int,
     longitude: float,
@@ -87,12 +88,14 @@ async def find_drivers_near(
         name = item[0] if isinstance(item, (list, tuple)) else item
         dist = item[1] if isinstance(item, (list, tuple)) and len(item) > 1 else None
         coord = item[2] if isinstance(item, (list, tuple)) and len(item) > 2 else None
-        drivers.append({
-            "driver_id": int(name),
-            "distance_km": float(dist) if dist else None,
-            "longitude": float(coord[0]) if coord else None,
-            "latitude": float(coord[1]) if coord else None,
-        })
+        drivers.append(
+            {
+                "driver_id": int(name),
+                "distance_km": float(dist) if dist else None,
+                "longitude": float(coord[0]) if coord else None,
+                "latitude": float(coord[1]) if coord else None,
+            }
+        )
     return drivers
 
 
@@ -105,6 +108,7 @@ async def remove_driver_location(driver_id: int) -> None:
 # ---------------------------------------------------------------------------
 # Pub/Sub  (delivery status events for real-time dispatcher notifications)
 # ---------------------------------------------------------------------------
+
 
 async def publish_delivery_event(event: dict) -> int:
     """Publish a delivery-status event to the logistics channel.
@@ -135,6 +139,7 @@ async def subscribe_delivery_events():
 # ---------------------------------------------------------------------------
 # Route status cache
 # ---------------------------------------------------------------------------
+
 
 async def cache_route_status(route_id: int, data: dict) -> None:
     """Cache latest route status."""
