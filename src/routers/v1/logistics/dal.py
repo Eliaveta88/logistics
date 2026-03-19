@@ -32,9 +32,7 @@ class RouteDAL:
 
     async def count_routes(self) -> int:
         """Get total route count."""
-        stmt = select(func.count(Route.id)).where(
-            Route.status.in_(["planning", "in_progress"])
-        )
+        stmt = select(func.count(Route.id)).where(Route.status.in_(["planning", "in_progress"]))
         result = await self.session.execute(stmt)
         return result.scalar() or 0
 
@@ -126,7 +124,6 @@ class RouteDAL:
 
         # 2. Update status and timestamp
         from datetime import datetime
-        from sqlalchemy import func as sql_func
 
         updates = {"status": status_req.status}
         if status_req.notes:
