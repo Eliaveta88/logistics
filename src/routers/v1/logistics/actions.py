@@ -1,5 +1,7 @@
 """Business logic actions for logistics endpoints."""
 
+import logging
+
 from fastapi import HTTPException, status
 
 from src.routers.v1.logistics.dal import RouteDAL
@@ -11,6 +13,10 @@ from src.routers.v1.logistics.schemas import (
     UpdatePointStatusRequest,
     UpdatePointStatusResponse,
 )
+from src.services.redis import cache_route_status, publish_delivery_event
+
+
+logger = logging.getLogger(__name__)
 
 
 async def _list_routes(
@@ -35,6 +41,12 @@ async def _plan_route(
 ) -> RouteResponse:
     """Create new route."""
     route = await dal.create_route(plan_req)
+    route_id = route.get("id")
+    if route_id is not None:
+        try:
+            await cache_route_status(route_id, route)
+        except Exception:
+            logger.exception("logistics.cache_route_failed", extra={"route_id": route_id})
     return RouteResponse(**route)
 
 
@@ -50,6 +62,23 @@ async def _assign_order(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot assign order to route point",
         )
+
+    try:
+        await publish_delivery_event(
+            {
+                "route_id": route_id,
+                "order_id": assign_req.order_id,
+                "point_index": assign_req.point_index,
+                "source": "logistics",
+                "event_type": "assign_order",
+            }
+        )
+    except Exception:
+        logger.exception(
+            "logistics.publish_assign_order_failed",
+            extra={"route_id": route_id, "point_index": assign_req.point_index},
+        )
+
     return result
 
 
@@ -65,4 +94,24 @@ async def _update_point_status(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Route point not found",
         )
+
+    try:
+        await publish_delivery_event(
+            {
+                "point_id": point_id,
+                "status": status_req.status,
+                "source": "logistics",
+                "event_type": "delivery_status_updated",
+            }
+        )
+    except Exception:
+        logger.exception("logistics.publish_status_failed", extra={"point_id": point_id})
+
+    route_id = result.get("route_id")
+    if route_id is not None:
+        try:
+            await cache_route_status(route_id, result)
+        except Exception:
+            logger.exception("logistics.cache_updated_route_failed", extra={"route_id": route_id})
+
     return UpdatePointStatusResponse(**result)
