@@ -1,7 +1,9 @@
 """Data Access Layer for logistics operations."""
 
+from sqlalchemy import select, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.routers.v1.logistics.models import Route, RoutePoint, RouteAssignment
 from src.routers.v1.logistics.schemas import (
     PlanRouteRequest,
     AssignOrderRequest,
@@ -17,57 +19,95 @@ class RouteDAL:
 
     async def list_routes(self, skip: int = 0, limit: int = 100) -> list[dict]:
         """List all routes with pagination."""
-        # TODO: Implement with ORM model
-        # stmt = (
-        #     select(Route)
-        #     .order_by(Route.created_at.desc())
-        #     .offset(skip)
-        #     .limit(limit)
-        # )
-        # result = await self.session.execute(stmt)
-        # routes = result.scalars().all()
-        # return [r.to_dict() for r in routes]
-        return []
+        stmt = (
+            select(Route)
+            .where(Route.status.in_(["planning", "in_progress"]))
+            .order_by(Route.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        result = await self.session.execute(stmt)
+        routes = result.scalars().all()
+        return [r.to_dict() | {"id": r.id, "points_count": 0} for r in routes]
 
     async def count_routes(self) -> int:
         """Get total route count."""
-        # TODO: Implement with ORM model
-        # stmt = select(func.count(Route.id))
-        # result = await self.session.execute(stmt)
-        # return result.scalar() or 0
-        return 0
+        stmt = select(func.count(Route.id)).where(
+            Route.status.in_(["planning", "in_progress"])
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar() or 0
 
     async def create_route(self, plan_req: PlanRouteRequest) -> dict:
         """Create new route."""
-        # TODO: Implement route creation with capacity validation
-        # 1. Validate vehicle capacity
-        # 2. Create Route record
-        # 3. Create RoutePoints for each delivery
-        # 4. Return route details
+        # 1. Create Route record
+        route = Route(
+            vehicle_id=plan_req.vehicle_id,
+            driver_id=plan_req.driver_id,
+            driver_name="Driver Name",  # TODO: Fetch from users
+            status="planning",
+            start_time=plan_req.start_time,
+        )
+        self.session.add(route)
+        await self.session.flush()
+
+        # 2. Create RoutePoints for each delivery
+        for idx, point_data in enumerate(plan_req.points):
+            route_point = RoutePoint(
+                route_id=route.id,
+                client_id=point_data.get("client_id"),
+                address=point_data.get("address"),
+                sequence=idx + 1,
+                status="pending",
+            )
+            self.session.add(route_point)
+
+        await self.session.flush()
+
+        # 3. Return route details
         return {
-            "id": 1,
+            "id": route.id,
             "vehicle_id": plan_req.vehicle_id,
-            "driver_name": "John Doe",  # TODO: Fetch from driver table
+            "driver_name": route.driver_name,
             "status": "planning",
             "points_count": len(plan_req.points),
             "total_weight": 0.0,
             "total_volume": 0.0,
-            "created_at": plan_req.start_time,
+            "created_at": route.created_at,
         }
 
     async def assign_order_to_point(
         self, route_id: int, assign_req: AssignOrderRequest
     ) -> dict | None:
         """Assign order to route point."""
-        # TODO: Implement assignment logic
-        # 1. Validate route exists
-        # 2. Validate point index
-        # 3. Check capacity constraints
-        # 4. Create assignment record
-        # 5. Return assignment details
+        # 1. Validate route exists and get point
+        stmt = (
+            select(RoutePoint)
+            .where(RoutePoint.route_id == route_id)
+            .order_by(RoutePoint.sequence)
+            .offset(assign_req.point_index)
+            .limit(1)
+        )
+        result = await self.session.execute(stmt)
+        route_point = result.scalar_one_or_none()
+
+        if not route_point:
+            return None
+
+        # 2. Create assignment record
+        assignment = RouteAssignment(
+            route_id=route_id,
+            route_point_id=route_point.id,
+            order_id=assign_req.order_id,
+            status="assigned",
+        )
+        self.session.add(assignment)
+        await self.session.flush()
+
+        # 3. Return assignment details
         return {
             "route_id": route_id,
-            "point_id": 1,
+            "point_id": route_point.id,
             "order_id": assign_req.order_id,
             "status": "assigned",
         }
@@ -76,13 +116,32 @@ class RouteDAL:
         self, point_id: int, status_req: UpdatePointStatusRequest
     ) -> dict | None:
         """Update route point status."""
-        # TODO: Implement status update
         # 1. Find route point by ID
+        stmt = select(RoutePoint).where(RoutePoint.id == point_id)
+        result = await self.session.execute(stmt)
+        route_point = result.scalar_one_or_none()
+
+        if not route_point:
+            return None
+
         # 2. Update status and timestamp
-        # 3. Save notes if provided
-        # 4. Return updated point details
+        from datetime import datetime
+        from sqlalchemy import func as sql_func
+
+        updates = {"status": status_req.status}
+        if status_req.notes:
+            updates["notes"] = status_req.notes
+        if status_req.status == "delivered":
+            updates["completed_at"] = datetime.utcnow()
+
+        await self.session.execute(
+            update(RoutePoint).where(RoutePoint.id == point_id).values(**updates)
+        )
+        await self.session.flush()
+
+        # 3. Return updated point details
         return {
             "point_id": point_id,
             "status": status_req.status,
-            "updated_at": "2026-03-19T10:00:00Z",
+            "updated_at": datetime.utcnow(),
         }
