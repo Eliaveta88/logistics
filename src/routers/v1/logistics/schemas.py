@@ -13,7 +13,9 @@ class RoutePoint(BaseModel):
     client_id: int = Field(..., description="Client ID")
     address: str = Field(..., min_length=1, description="Delivery address")
     sequence: int = Field(..., ge=1, description="Sequence number")
-    status: str = Field(default="pending", description="Status: pending, in_transit, delivered, failed")
+    status: str = Field(
+        default="pending", description="Status: pending, in_transit, delivered, failed"
+    )
 
 
 class RouteResponse(BaseModel):
