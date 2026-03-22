@@ -25,7 +25,7 @@ class RouteResponse(BaseModel):
     vehicle_id: int = Field(..., description="Vehicle ID")
     driver_name: str = Field(..., description="Driver name")
     status: str = Field(..., description="Route status: planning, in_progress, completed")
-    points_count: int = Field(..., ge=1, description="Number of delivery points")
+    points_count: int = Field(..., ge=0, description="Number of delivery points")
     total_weight: float = Field(default=0.0, description="Total weight (kg)")
     total_volume: float = Field(default=0.0, description="Total volume (m³)")
     created_at: datetime = Field(..., description="Creation timestamp")

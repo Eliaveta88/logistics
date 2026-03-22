@@ -18,21 +18,35 @@ class RouteDAL:
         self.session = session
 
     async def list_routes(self, skip: int = 0, limit: int = 100) -> list[dict]:
-        """List all routes with pagination."""
+        """List all routes with pagination (с подсчётом точек доставки)."""
         stmt = (
             select(Route)
-            .where(Route.status.in_(["planning", "in_progress"]))
             .order_by(Route.created_at.desc())
             .offset(skip)
             .limit(limit)
         )
         result = await self.session.execute(stmt)
         routes = result.scalars().all()
-        return [r.to_dict() | {"id": r.id, "points_count": 0} for r in routes]
+        if not routes:
+            return []
+        route_ids = [r.id for r in routes]
+        cnt_stmt = (
+            select(RoutePoint.route_id, func.count(RoutePoint.id))
+            .where(RoutePoint.route_id.in_(route_ids))
+            .group_by(RoutePoint.route_id)
+        )
+        cnt_res = await self.session.execute(cnt_stmt)
+        counts = {row[0]: int(row[1]) for row in cnt_res.all()}
+        out: list[dict] = []
+        for r in routes:
+            d = r.to_dict()
+            d["points_count"] = counts.get(r.id, 0)
+            out.append(d)
+        return out
 
     async def count_routes(self) -> int:
         """Get total route count."""
-        stmt = select(func.count(Route.id)).where(Route.status.in_(["planning", "in_progress"]))
+        stmt = select(func.count(Route.id))
         result = await self.session.execute(stmt)
         return result.scalar() or 0
 
