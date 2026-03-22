@@ -2,16 +2,10 @@
 
 from datetime import datetime
 
-from sqlalchemy import (
-    DateTime,
-    Float,
-    Integer,
-    String,
-    func,
-)
-from sqlalchemy.orm import declarative_base, mapped_column
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, func
+from sqlalchemy.orm import mapped_column
 
-Base = declarative_base()
+from src.database.core import Base
 
 
 class Route(Base):
@@ -63,7 +57,12 @@ class RoutePoint(Base):
     __tablename__ = "route_points"
 
     id: int = mapped_column(Integer, primary_key=True)
-    route_id: int = mapped_column(Integer, nullable=False, index=True)
+    route_id: int = mapped_column(
+        Integer,
+        ForeignKey("routes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     client_id: int = mapped_column(Integer, nullable=False, index=True)
     address: str = mapped_column(String(500), nullable=False)
     sequence: int = mapped_column(Integer, nullable=False)
@@ -104,8 +103,18 @@ class RouteAssignment(Base):
     __tablename__ = "route_assignments"
 
     id: int = mapped_column(Integer, primary_key=True)
-    route_id: int = mapped_column(Integer, nullable=False, index=True)
-    route_point_id: int = mapped_column(Integer, nullable=False, index=True)
+    route_id: int = mapped_column(
+        Integer,
+        ForeignKey("routes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    route_point_id: int = mapped_column(
+        Integer,
+        ForeignKey("route_points.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     order_id: int = mapped_column(Integer, nullable=False, index=True, unique=True)
     status: str = mapped_column(
         String(50), default="assigned", nullable=False, index=True
