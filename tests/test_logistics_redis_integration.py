@@ -54,13 +54,54 @@ class LogisticsRedisIntegrationTests(unittest.IsolatedAsyncioTestCase):
             start_time=created,
             points=[RoutePointCreate(client_id=1, address="A")],
         )
-        with patch(
-            "src.routers.v1.logistics.actions.cache_route_status",
-            new=AsyncMock(),
-        ) as cache_mock:
+        with (
+            patch(
+                "src.routers.v1.logistics.actions.cache_route_status",
+                new=AsyncMock(),
+            ) as cache_mock,
+            patch(
+                "src.routers.v1.logistics.actions.fetch_user_display_name",
+                new=AsyncMock(return_value=None),
+            ),
+        ):
             result = await _plan_route(req, dal)
         self.assertEqual(result.id, 10)
         cache_mock.assert_awaited_once()
+
+    async def test_plan_route_prefers_identity_username(self) -> None:
+        """When identity returns a username, it overrides request driver_name."""
+        dal = AsyncMock()
+        created = datetime(2030, 1, 1, tzinfo=UTC)
+        dal.create_route.return_value = {
+            "id": 10,
+            "vehicle_id": 1,
+            "driver_name": "from_identity",
+            "status": "planning",
+            "points_count": 1,
+            "total_weight": 1.0,
+            "total_volume": 1.0,
+            "created_at": created,
+        }
+        req = PlanRouteRequest(
+            vehicle_id=1,
+            driver_id=2,
+            driver_name="Fallback Name",
+            start_time=created,
+            points=[RoutePointCreate(client_id=1, address="A")],
+        )
+        with (
+            patch(
+                "src.routers.v1.logistics.actions.cache_route_status",
+                new=AsyncMock(),
+            ),
+            patch(
+                "src.routers.v1.logistics.actions.fetch_user_display_name",
+                new=AsyncMock(return_value="from_identity"),
+            ),
+        ):
+            await _plan_route(req, dal)
+        passed = dal.create_route.await_args.args[0]
+        self.assertEqual(passed.driver_name, "from_identity")
 
     async def test_assign_order_publishes_event(self) -> None:
         dal = AsyncMock()
