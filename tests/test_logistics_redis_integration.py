@@ -1,8 +1,9 @@
 import unittest
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 from src.routers.v1.logistics.actions import _assign_order, _plan_route
-from src.routers.v1.logistics.schemas import AssignOrderRequest, PlanRouteRequest
+from src.routers.v1.logistics.schemas import AssignOrderRequest, PlanRouteRequest, RoutePointCreate
 from src.config import redis_cfg
 from src.services import redis as redis_service
 
@@ -35,6 +36,7 @@ class LogisticsRedisIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_plan_route_caches_route_status(self) -> None:
         dal = AsyncMock()
+        created = datetime(2030, 1, 1, tzinfo=UTC)
         dal.create_route.return_value = {
             "id": 10,
             "vehicle_id": 1,
@@ -43,13 +45,14 @@ class LogisticsRedisIntegrationTests(unittest.IsolatedAsyncioTestCase):
             "points_count": 1,
             "total_weight": 1.0,
             "total_volume": 1.0,
-            "created_at": "2030-01-01T00:00:00",
+            "created_at": created,
         }
         req = PlanRouteRequest(
             vehicle_id=1,
             driver_id=2,
-            start_time="2030-01-01T00:00:00",
-            points=[{"address": "A"}],
+            driver_name="Driver",
+            start_time=created,
+            points=[RoutePointCreate(client_id=1, address="A")],
         )
         with patch(
             "src.routers.v1.logistics.actions.cache_route_status",

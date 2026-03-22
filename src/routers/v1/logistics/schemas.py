@@ -40,13 +40,25 @@ class RouteListResponse(BaseModel):
     limit: int = Field(..., ge=1, le=100, description="Pagination limit")
 
 
+class RoutePointCreate(BaseModel):
+    """Single delivery point when creating a route."""
+
+    client_id: int = Field(..., gt=0, description="Client ID")
+    address: str = Field(..., min_length=1, max_length=500, description="Delivery address")
+
+
 class PlanRouteRequest(BaseModel):
     """Request to plan new route."""
 
     vehicle_id: int = Field(..., gt=0, description="Vehicle ID")
     driver_id: int = Field(..., gt=0, description="Driver ID")
+    driver_name: str = Field(
+        ..., min_length=1, max_length=255, description="Driver display name"
+    )
     start_time: datetime = Field(..., description="Route start time")
-    points: List[dict] = Field(..., min_items=1, description="Delivery points")
+    points: List[RoutePointCreate] = Field(
+        ..., min_length=1, description="Delivery points"
+    )
 
 
 class AssignOrderRequest(BaseModel):

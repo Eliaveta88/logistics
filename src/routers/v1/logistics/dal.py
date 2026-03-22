@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.routers.v1.logistics.models import Route, RoutePoint, RouteAssignment
 from src.routers.v1.logistics.schemas import (
-    PlanRouteRequest,
     AssignOrderRequest,
+    PlanRouteRequest,
     UpdatePointStatusRequest,
 )
 
@@ -47,23 +47,21 @@ class RouteDAL:
 
     async def create_route(self, plan_req: PlanRouteRequest) -> dict:
         """Create new route."""
-        # 1. Create Route record
         route = Route(
             vehicle_id=plan_req.vehicle_id,
             driver_id=plan_req.driver_id,
-            driver_name="Driver Name",  # TODO: Fetch from users
+            driver_name=plan_req.driver_name,
             status="planning",
             start_time=plan_req.start_time,
         )
         self.session.add(route)
         await self.session.flush()
 
-        # 2. Create RoutePoints for each delivery
-        for idx, point_data in enumerate(plan_req.points):
+        for idx, point in enumerate(plan_req.points):
             route_point = RoutePoint(
                 route_id=route.id,
-                client_id=point_data.get("client_id"),
-                address=point_data.get("address"),
+                client_id=point.client_id,
+                address=point.address,
                 sequence=idx + 1,
                 status="pending",
             )
@@ -71,7 +69,6 @@ class RouteDAL:
 
         await self.session.flush()
 
-        # 3. Return route details
         return {
             "id": route.id,
             "vehicle_id": plan_req.vehicle_id,
