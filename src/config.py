@@ -38,5 +38,14 @@ class PostgresCfg(CfgBase):
     db_name: str = os.getenv("POSTGRES_DB", "logistics")
 
 
+@dataclass
+class IntegrationCfg(CfgBase):
+    """HTTP integration with identity (driver display name)."""
+
+    identity_base_url: str = os.getenv("IDENTITY_BASE_URL", "http://localhost").rstrip("/")
+    http_timeout_seconds: float = float(os.getenv("INTEGRATION_HTTP_TIMEOUT", "5"))
+
+
 redis_cfg = RedisCfg()
 postgres_cfg = PostgresCfg()
+integration_cfg = IntegrationCfg()

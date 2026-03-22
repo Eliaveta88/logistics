@@ -2,9 +2,11 @@
 
 import logging
 
+import httpx
 from fastapi import HTTPException, status
 
 from src.routers.v1.logistics.dal import RouteDAL
+from src.services.identity_client import fetch_user_display_name
 from src.routers.v1.logistics.schemas import (
     RouteListResponse,
     RouteResponse,
@@ -40,7 +42,16 @@ async def _plan_route(
     plan_req: PlanRouteRequest,
     dal: RouteDAL,
 ) -> RouteResponse:
-    """Create new route."""
+    """Create new route (prefer driver username from identity when available)."""
+    try:
+        uname = await fetch_user_display_name(plan_req.driver_id)
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Identity service unavailable: {exc}",
+        ) from exc
+    driver_name = uname if uname else plan_req.driver_name
+    plan_req = plan_req.model_copy(update={"driver_name": driver_name})
     route = await dal.create_route(plan_req)
     route_id = route.get("id")
     if route_id is not None:
