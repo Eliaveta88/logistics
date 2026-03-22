@@ -19,12 +19,7 @@ class RouteDAL:
 
     async def list_routes(self, skip: int = 0, limit: int = 100) -> list[dict]:
         """List all routes with pagination (с подсчётом точек доставки)."""
-        stmt = (
-            select(Route)
-            .order_by(Route.created_at.desc())
-            .offset(skip)
-            .limit(limit)
-        )
+        stmt = select(Route).order_by(Route.created_at.desc()).offset(skip).limit(limit)
         result = await self.session.execute(stmt)
         routes = result.scalars().all()
         if not routes:
