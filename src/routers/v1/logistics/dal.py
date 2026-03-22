@@ -17,9 +17,17 @@ class RouteDAL:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def list_routes(self, skip: int = 0, limit: int = 100) -> list[dict]:
-        """List all routes with pagination (с подсчётом точек доставки)."""
-        stmt = select(Route).order_by(Route.created_at.desc()).offset(skip).limit(limit)
+    async def list_routes(
+        self,
+        skip: int = 0,
+        limit: int = 100,
+        status: str | None = None,
+    ) -> list[dict]:
+        """List routes with pagination (с подсчётом точек доставки)."""
+        stmt = select(Route).order_by(Route.created_at.desc())
+        if status is not None:
+            stmt = stmt.where(Route.status == status)
+        stmt = stmt.offset(skip).limit(limit)
         result = await self.session.execute(stmt)
         routes = result.scalars().all()
         if not routes:
@@ -39,9 +47,11 @@ class RouteDAL:
             out.append(d)
         return out
 
-    async def count_routes(self) -> int:
-        """Get total route count."""
+    async def count_routes(self, status: str | None = None) -> int:
+        """Get total route count, optionally filtered by status."""
         stmt = select(func.count(Route.id))
+        if status is not None:
+            stmt = stmt.where(Route.status == status)
         result = await self.session.execute(stmt)
         return result.scalar() or 0
 

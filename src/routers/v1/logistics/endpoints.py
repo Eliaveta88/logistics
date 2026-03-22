@@ -33,9 +33,13 @@ async def logistics_ping() -> dict[str, str]:
 async def list_routes(
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    status: Annotated[
+        str | None,
+        Query(description="Фильтр по статусу: planning, in_progress, completed, cancelled"),
+    ] = None,
     dal: RouteDAL = Depends(get_dal),
 ) -> RouteListResponse:
-    return await _list_routes(dal, skip=skip, limit=limit)
+    return await _list_routes(dal, skip=skip, limit=limit, status=status)
 
 
 @logistics_router.post(

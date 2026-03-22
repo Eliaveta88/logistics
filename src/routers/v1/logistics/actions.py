@@ -23,10 +23,11 @@ async def _list_routes(
     dal: RouteDAL,
     skip: int = 0,
     limit: int = 50,
+    status: str | None = None,
 ) -> RouteListResponse:
-    """Get active routes."""
-    routes = await dal.list_routes(skip=skip, limit=limit)
-    total = await dal.count_routes()
+    """Get routes (optional filter by status)."""
+    routes = await dal.list_routes(skip=skip, limit=limit, status=status)
+    total = await dal.count_routes(status=status)
     return RouteListResponse(
         items=[RouteResponse(**r) for r in routes],
         total=total,
