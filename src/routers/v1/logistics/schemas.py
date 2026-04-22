@@ -1,7 +1,7 @@
 """Logistics schemas and models."""
 
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -71,7 +71,9 @@ class AssignOrderRequest(BaseModel):
 class UpdatePointStatusRequest(BaseModel):
     """Request to update point status."""
 
-    status: str = Field(..., description="New status: pending, in_transit, delivered, failed")
+    status: Literal["pending", "in_transit", "delivered", "failed"] = Field(
+        ..., description="New delivery point status"
+    )
     notes: Optional[str] = Field(None, max_length=500, description="Optional notes")
 
 

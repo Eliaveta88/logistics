@@ -2,13 +2,25 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.core import get_async_session
-from src.routers.v1.logistics.actions import _list_routes, _plan_route
+from src.routers.v1.logistics.actions import (
+    _assign_order,
+    _list_routes,
+    _plan_route,
+    _update_point_status,
+)
 from src.routers.v1.logistics.dal import RouteDAL
-from src.routers.v1.logistics.schemas import PlanRouteRequest, RouteListResponse, RouteResponse
+from src.routers.v1.logistics.schemas import (
+    AssignOrderRequest,
+    PlanRouteRequest,
+    RouteListResponse,
+    RouteResponse,
+    UpdatePointStatusRequest,
+    UpdatePointStatusResponse,
+)
 
 logistics_router = APIRouter(prefix="/logistics", tags=["logistics"])
 
@@ -54,3 +66,35 @@ async def create_route(
 ) -> RouteResponse:
     """Создать новый маршрут с точками доставки."""
     return await _plan_route(body, dal)
+
+
+@logistics_router.put(
+    "/routes/{route_id}/assign",
+    status_code=status.HTTP_200_OK,
+    summary="Привязать заказ к точке маршрута",
+    description=(
+        "Назначает заказ на конкретную точку доставки существующего маршрута "
+        "(`point_index` — индекс точки в порядке следования)."
+    ),
+)
+async def assign_order_to_route(
+    body: AssignOrderRequest,
+    route_id: Annotated[int, Path(gt=0)],
+    dal: RouteDAL = Depends(get_dal),
+) -> dict:
+    return await _assign_order(route_id, body, dal)
+
+
+@logistics_router.patch(
+    "/routes/points/{point_id}/status",
+    response_model=UpdatePointStatusResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Обновить статус точки доставки",
+    description="Допустимые значения: `pending`, `in_transit`, `delivered`, `failed`.",
+)
+async def update_point_status(
+    body: UpdatePointStatusRequest,
+    point_id: Annotated[int, Path(gt=0)],
+    dal: RouteDAL = Depends(get_dal),
+) -> UpdatePointStatusResponse:
+    return await _update_point_status(point_id, body, dal)
